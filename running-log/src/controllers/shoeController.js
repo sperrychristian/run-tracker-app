@@ -12,8 +12,10 @@ const shoeRepo = postgres.manager.getRepository(ShoeTable);
 // function to query all shoes left joined to their runs
 async function showAllShoes(req, res) {
   // loading each shoes runs so i can total the mileage per shoe
+  // only the signed in user's shoes
   let shoes = await shoeRepo.find({
-        relations: { runs: true },
+    where: { userId: req.user.id },
+    relations: { runs: true },
     order: { name: "ASC" },
   });
 
@@ -46,6 +48,9 @@ async function saveNewShoe(req, res) {
   // creating a newShoe object
   const newShoe = shoeRepo.create();
 
+  // stamping the shoe with the signed in user
+  newShoe.userId = req.user.id;
+
   // add fields to the new shoe
   newShoe.name = req.body.name;
   newShoe.brand = req.body.brand;
@@ -73,9 +78,10 @@ async function showOneShoe(req, res) {
   }
 
   // find the shoe by id, loading its runs and each runs route for the run rows
+  // matching the signed in user so nobody can open someone else's shoe
   const shoe = await shoeRepo.findOne({
-    where: { id: shoeId },
-        relations: { runs: { route: true } },
+    where: { id: shoeId, userId: req.user.id },
+    relations: { runs: { route: true } },
   });
 
   // confirm shoe id is real

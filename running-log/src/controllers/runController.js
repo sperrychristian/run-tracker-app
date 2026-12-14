@@ -24,8 +24,10 @@ const tagRepo = postgres.manager.getRepository(TagTable);
 // function to query all runs left joined to routes and shoes
 async function getAllRuns(req, res) {
   // order by latest runs at the top of the table
+  // only the signed in user's runs
   let runs = await runRepo.find({
-        relations: { route: true, shoe: true },
+    where: { userId: req.user.id },
+    relations: { route: true, shoe: true },
     order: { runDate: "DESC" },
   });
 
@@ -38,8 +40,9 @@ async function getAllRuns(req, res) {
 // function to show the new run page
 async function createNewRun(req, res) {
   // getting the lists that fill the shoe dropdown, route dropdown, and tag pills
-  const shoes = await shoeRepo.find();
-  const routes = await routeRepo.find();
+  // shoes and routes are only the signed in user's, tags are shared
+  const shoes = await shoeRepo.find({ where: { userId: req.user.id } });
+  const routes = await routeRepo.find({ where: { userId: req.user.id } });
   const tags = await tagRepo.find();
 
   res.render("runs/new", {
@@ -55,6 +58,9 @@ async function createNewRun(req, res) {
 async function saveNewRun(req, res) {
   // creating a newRun object
   const newRun = runRepo.create();
+
+  // stamping the run with the signed in user so only they can see it
+  newRun.userId = req.user.id;
 
   // add fields to the new run
   newRun.runDate = req.body.runDate;
@@ -91,9 +97,10 @@ async function showOneRun(req, res) {
   }
 
   // find the run by id, loading its shoe, route, and tags for the page
+  // also matching the signed in user so nobody can open someone else's run
   const run = await runRepo.findOne({
-    where: { id: runId },
-        relations: { shoe: true, route: true, tags: true },
+    where: { id: runId, userId: req.user.id },
+    relations: { shoe: true, route: true, tags: true },
   });
 
   // confirm run id is real
@@ -117,9 +124,10 @@ async function editRun(req, res) {
   }
 
   // find the run by id, loading the relations so the form can preselect them
+  // matching the signed in user here too
   const run = await runRepo.findOne({
-    where: { id: runId },
-        relations: { shoe: true, route: true, tags: true },
+    where: { id: runId, userId: req.user.id },
+    relations: { shoe: true, route: true, tags: true },
   });
 
   // confirm run id is real
@@ -128,8 +136,9 @@ async function editRun(req, res) {
   }
 
   // getting the lists that fill the shoe dropdown, route dropdown, and tag pills
-  const shoes = await shoeRepo.find();
-  const routes = await routeRepo.find();
+  // shoes and routes are only the signed in user's, tags are shared
+  const shoes = await shoeRepo.find({ where: { userId: req.user.id } });
+  const routes = await routeRepo.find({ where: { userId: req.user.id } });
   const tags = await tagRepo.find();
 
   res.render("runs/edit", {
@@ -152,9 +161,10 @@ async function saveEditRun(req, res) {
   }
 
   // find the existing run, loading its tags so typeorm can swap them out
+  // matching the signed in user so i can only edit my own runs
   const run = await runRepo.findOne({
-    where: { id: runId },
-        relations: { tags: true },
+    where: { id: runId, userId: req.user.id },
+    relations: { tags: true },
   });
 
   // confirm run id is real
@@ -193,7 +203,8 @@ async function deleteRun(req, res) {
   }
 
   // remove the row, typeorm cleans up the run_tags rows for me
-  await runRepo.delete({ id: runId });
+  // the userId in here means i can only delete my own runs
+  await runRepo.delete({ id: runId, userId: req.user.id });
 
   // back to the list of runs
   res.redirect("/runs");

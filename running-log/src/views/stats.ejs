@@ -1,0 +1,283 @@
+<%- include('partials/head', { title: 'Stats', active: 'stats' }) %>
+
+<h1 class="mb-4">Stats</h1>
+
+<%# filters, the script sends these to the api %>
+<form id="statsFilters" class="row g-3 mb-4">
+  <div class="col-md-4">
+    <label for="shoeFilter" class="form-label">Shoe</label>
+    <select id="shoeFilter" name="shoeId" class="form-select">
+      <option value="">All shoes</option>
+      <% allShoes.forEach((shoe) => { %>
+        <option value="<%= shoe.id %>"><%= shoe.name %></option>
+      <% }) %>
+    </select>
+  </div>
+  <div class="col-md-4">
+    <label for="fromFilter" class="form-label">From</label>
+    <input type="date" id="fromFilter" name="from" class="form-control">
+  </div>
+  <div class="col-md-4">
+    <label for="toFilter" class="form-label">To</label>
+    <input type="date" id="toFilter" name="to" class="form-control">
+  </div>
+</form>
+
+<%# totals, the script fills these in %>
+<div class="row g-3">
+  <div class="col-6 col-lg"><div class="card p-3"><div class="text-secondary small">Runs</div><div class="fs-3" id="statRuns">-</div></div></div>
+  <div class="col-6 col-lg"><div class="card p-3"><div class="text-secondary small">Total miles</div><div class="fs-3" id="statMiles">-</div></div></div>
+  <div class="col-6 col-lg"><div class="card p-3"><div class="text-secondary small">Longest run</div><div class="fs-3" id="statLongest">-</div></div></div>
+  <div class="col-6 col-lg"><div class="card p-3"><div class="text-secondary small">Avg pace</div><div class="fs-3" id="statPace">-</div></div></div>
+</div>
+
+<%# recent runs, the script fills these in and handles the edit and delete buttons %>
+<h2 class="h4 mt-5 mb-3">Your recent runs</h2>
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr><th>Date</th><th>Miles</th><th>Minutes</th><th>Notes</th><th></th></tr>
+    </thead>
+    <tbody id="runsTableBody"></tbody>
+  </table>
+</div>
+<div id="runsMessage" class="small mb-3"></div>
+
+<%# quick log form, the script posts this to the api %>
+<h2 class="h4 mt-5 mb-3" id="formHeading">Quick log a run</h2>
+<form id="newRunForm" class="row g-3">
+  <div class="col-md-3">
+    <label for="runDate" class="form-label">Date</label>
+    <input type="date" id="runDate" class="form-control" required>
+  </div>
+  <div class="col-md-2">
+    <label for="distanceMiles" class="form-label">Miles</label>
+    <input type="number" step="0.01" min="0" id="distanceMiles" class="form-control" required>
+  </div>
+   <div class="col-md-2 d-flex flex-column justify-content-end">
+    <button type="submit" id="runFormButton" class="btn btn-primary w-100">Log run</button>
+    <button type="button" id="cancelEditButton" class="btn btn-outline-secondary w-100 mt-2 d-none">Cancel edit</button>
+  </div>
+  <div class="col-md-3">
+    <label for="notes" class="form-label">Notes</label>
+    <input type="text" id="notes" class="form-control">
+  </div>
+  <div class="col-md-2 d-flex align-items-end">
+    <button type="submit" class="btn btn-primary w-100">Log run</button>
+  </div>
+  <div class="col-12"><div id="newRunMessage" class="small"></div></div>
+</form>
+
+<%# script to post new runs through the api on the stats page and see totals change in real time %>
+<script>
+        // grabbing appropriate elements by id
+   const runDate = document.getElementById('runDate');
+   const distanceMiles = document.getElementById('distanceMiles');
+   const durationMinutes = document.getElementById('durationMinutes');
+   const notes = document.getElementById('notes');
+   const newRunMessage = document.getElementById('newRunMessage');
+   const newRunForm = document.getElementById('newRunForm');
+    const formHeading = document.getElementById('formHeading');
+    const runFormButton = document.getElementById('runFormButton');
+    const cancelEditButton = document.getElementById('cancelEditButton');
+    const runsTableBody = document.getElementById('runsTableBody');
+    const runsMessage = document.getElementById('runsMessage');
+
+    // the runs currently in the table and the run being edited, null means the form is logging a new run
+    let loadedRuns = [];
+    let editingRun = null;
+
+       // putting a text value into a new table cell, textContent so anything typed in notes shows as plain text - had to look up 
+    function makeCell(text) {
+        const cell = document.createElement('td');
+        cell.textContent = text;
+        return cell;
+    }
+
+    // function to get my most recent runs from the api and fill the table
+    async function loadRuns() {
+        const response = await fetch('/api/runs');
+        const runs = await response.json();
+
+        // the api sends newest first so i keep the first 10
+        loadedRuns = runs.slice(0, 10);
+
+        // clearing the old rows so refreshes don't stack up
+        runsTableBody.replaceChildren();
+
+        for (let run of loadedRuns) {
+            const row = document.createElement('tr');
+            row.appendChild(makeCell(run.runDate));
+            row.appendChild(makeCell(run.distanceMiles));
+            row.appendChild(makeCell(run.durationMinutes));
+            row.appendChild(makeCell(run.notes || ''));
+
+            // last cell holds the edit and delete buttons, dataset.id is how the click handler knows which run
+            const buttonCell = document.createElement('td');
+            buttonCell.className = 'text-end text-nowrap';
+
+            const editButton = document.createElement('button');
+            editButton.textContent = 'Edit';
+            editButton.className = 'btn btn-outline-secondary btn-sm me-2 editRunButton';
+            editButton.dataset.id = run.id;
+
+            const deleteButton = document.createElement('button');
+            deleteButton.textContent = 'Delete';
+            deleteButton.className = 'btn btn-outline-danger btn-sm deleteRunButton';
+            deleteButton.dataset.id = run.id;
+
+            buttonCell.appendChild(editButton);
+            buttonCell.appendChild(deleteButton);
+            row.appendChild(buttonCell);
+
+            runsTableBody.appendChild(row);
+        }
+    }
+
+    // putting the form back to logging a new run
+    function exitEditMode() {
+        editingRun = null;
+        newRunForm.reset();
+        formHeading.textContent = 'Quick log a run';
+        runFormButton.textContent = 'Log run';
+        cancelEditButton.classList.add('d-none');
+    }
+
+    // function to submit a new run through the api on the stats page, also sends the update when a run is being edited
+    async function submitNewApiRun(event) {
+        event.preventDefault();
+
+        // establishing body for our post request
+        const body = {
+            runDate: runDate.value,
+            distanceMiles: distanceMiles.value,
+            durationMinutes: durationMinutes.value,
+            notes: notes.value,
+        };
+
+        // put replaces the whole run so sending the effort it already has or it would get wiped
+        let url = '/api/runs';
+        let method = 'POST';
+        if (editingRun) {
+            url = '/api/runs/' + editingRun.id;
+            method = 'PUT';
+            body.effort = editingRun.effort;
+        }
+
+        const response = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        // turning the response back into json format
+        const data = await response.json();
+
+        // validation to confirm api post ran successfully
+        if (response.ok) {
+            newRunMessage.textContent = editingRun ? 'Run updated' : 'New run logged';
+            // syntax to rest the form if the run logged correctly
+            exitEditMode();
+            // refreshing the table and the page totals from the script below so the changes show up in the stats!
+            loadRuns();
+            callStats();
+        } else {
+            newRunMessage.textContent = data.error;
+        }
+    }
+
+    // event listener for submitting a new run and calling the function that handles a submission
+   newRunForm.addEventListener('submit', submitNewApiRun);
+
+       // cancel button puts the form back to logging a new run
+    cancelEditButton.addEventListener('click', () => {
+        exitEditMode();
+        newRunMessage.textContent = '';
+    });
+
+    // one listener on the table body handles every edit and delete button, even the ones added later
+    runsTableBody.addEventListener('click', async (event) => {
+        const runId = event.target.dataset.id;
+
+        // edit button, load that run into the form and switch it to update mode
+        if (event.target.matches('.editRunButton')) {
+            editingRun = loadedRuns.find((run) => String(run.id) === runId);
+            runDate.value = editingRun.runDate;
+            distanceMiles.value = editingRun.distanceMiles;
+            durationMinutes.value = editingRun.durationMinutes;
+            notes.value = editingRun.notes || '';
+            formHeading.textContent = 'Edit run';
+            runFormButton.textContent = 'Update run';
+            cancelEditButton.classList.remove('d-none');
+            newRunMessage.textContent = '';
+            newRunForm.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // delete button, ask first then send the delete to the api
+        if (event.target.matches('.deleteRunButton')) {
+            if (!confirm('Delete this run?')) return;
+
+            const response = await fetch('/api/runs/' + runId, { method: 'DELETE' });
+
+            // a 204 has no body so i only check response.ok
+            if (response.ok) {
+                runsMessage.textContent = 'Run deleted';
+                // if the run i was editing just got deleted the form goes back to new run mode
+                if (editingRun && String(editingRun.id) === runId) {
+                    exitEditMode();
+                }
+                loadRuns();
+                callStats();
+            } else {
+                runsMessage.textContent = 'Could not delete that run';
+            }
+        }
+    });
+
+    // filling the table when the page loads
+    loadRuns();
+
+</script>
+
+<%# fetching the api! %>
+<script>
+    // grabbing appropriate elements by id
+    const statsFilters = document.getElementById('statsFilters');
+    const shoeFilter = document.getElementById('shoeFilter');
+    const fromFilter = document.getElementById('fromFilter');
+    const toFilter = document.getElementById('toFilter');
+    const statRuns = document.getElementById('statRuns');
+    const statLongest = document.getElementById('statLongest');
+    const statPace = document.getElementById('statPace');
+    const statMiles = document.getElementById('statMiles');
+
+         // calling stats api
+    async function callStats() {
+        // building the url for the new search including the pages stat filters if they exist
+        const params = new URLSearchParams();
+        if (shoeFilter.value) {
+            params.append('shoeId', shoeFilter.value);
+        }
+        if (fromFilter.value) {
+            params.append('from', fromFilter.value);
+        }
+        if (toFilter.value) {
+            params.append('to', toFilter.value);
+        }
+
+        let statCall = await fetch('/api/runs/stats?' + params.toString());
+        statCall = await statCall.json();
+
+        // setting appropriate document variables to api call results
+        statRuns.textContent = statCall.runCount;
+        statLongest.textContent = statCall.longestRun;
+        statPace.textContent = statCall.averagePace;
+        statMiles.textContent = statCall.totalMiles;
+    }
+
+// adding trigger to listen for refresh on the statsFilters form - changing state similiar to useEffect in react
+statsFilters.addEventListener('change', callStats);
+
+callStats();
+</script>
+
+<%- include('partials/footer') %>

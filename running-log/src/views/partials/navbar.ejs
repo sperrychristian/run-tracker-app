@@ -11,7 +11,17 @@
         <li class="nav-item"><a class="nav-link <%= active === 'runs' ? 'active' : '' %>" href="/runs">Runs</a></li>
         <li class="nav-item"><a class="nav-link <%= active === 'shoes' ? 'active' : '' %>" href="/shoes">Shoes</a></li>
         <li class="nav-item"><a class="nav-link <%= active === 'routes' ? 'active' : '' %>" href="/routes">Routes</a></li>
+        <li class="nav-item"><a class="nav-link <%= active === 'stats' ? 'active' : '' %>" href="/stats">Stats</a></li>
       </ul>
+      <%# shows who is signed in with a logout button, only when someone is logged in %>
+      <% if (locals.current_user) { %>
+        <div class="d-flex align-items-center gap-3 mt-3 mt-lg-0 me-lg-3">
+          <span class="text-secondary small"><%= current_user.displayName %></span>
+          <form method="POST" action="/auth/logout" class="m-0">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Log out</button>
+          </form>
+        </div>
+      <% } %>
       <a href="/runs/new" class="btn btn-primary mt-3 mt-lg-0">Log a run</a>
     </div>
   </div>

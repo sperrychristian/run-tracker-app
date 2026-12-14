@@ -8,6 +8,10 @@ const Shoe = new EntitySchema({
             primary: true,
             generated: 'increment',
         },
+    userId: {
+      type: "varchar",
+      nullable: true,
+    },
         name: {
             type: 'varchar'
         },

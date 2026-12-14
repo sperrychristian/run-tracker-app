@@ -16,6 +16,11 @@ const Run = new EntitySchema({
       precision: 5,
       scale: 2,
     },
+        // new column for mongo user id
+    userId: {
+      type: "varchar",
+      nullable: true,
+    },
     durationMinutes: {
       type: "decimal",
       precision: 6,
